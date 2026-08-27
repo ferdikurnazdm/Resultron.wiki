@@ -67,7 +67,7 @@ Both `Result` and `Result<T>` share the same basic properties, because they both
 ```csharp
 public sealed record Error(string Code, string? Description = null)
 {
-    public static readonly Error None = new(string.Empty);
+    public static readonly Error None = new("Error.None");
 }
 ```
 
