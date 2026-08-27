@@ -32,7 +32,7 @@ You can also add it directly inside your `.csproj` file:
 </ItemGroup>
 ```
 
-Replace `*` with the exact version you want, for example `1.3.1`.
+Replace `*` with the exact version you want, for example `1.4.1`.
 
 ## Add the using statement
 
