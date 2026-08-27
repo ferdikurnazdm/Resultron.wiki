@@ -80,6 +80,28 @@ string message = result.Match(
 );
 ```
 
+### `MatchAsync(Func<T, Task> onSuccess, Func<Error, Task> onFailure)`
+
+An asynchronous version of `Match`. Use it when your success/failure branches need to `await` something.
+
+```csharp
+await result.MatchAsync(
+    onSuccess: user => _notifier.SendWelcomeEmailAsync(user),
+    onFailure: error => _logger.LogErrorAsync(error.Description)
+);
+```
+
+### `MatchAsync<TResult>(Func<T, Task<TResult>> onSuccess, Func<Error, Task<TResult>> onFailure)`
+
+Same idea, but each branch returns a `Task<TResult>`, so you get a final awaited value.
+
+```csharp
+string message = await result.MatchAsync(
+    onSuccess: user => Task.FromResult($"Found: {user.Name}"),
+    onFailure: error => Task.FromResult($"Error: {error.Description}")
+);
+```
+
 ## Transforming and chaining
 
 ### `Map(Action<T> action)`
@@ -98,6 +120,25 @@ If successful, transforms the current `Value` into a new value of type `TResult`
 Result<string> nameResult = userResult.Map(user => user.Name);
 ```
 
+### `MapAsync(Func<T, Task> action)`
+
+An asynchronous version of `Map(Action<T>)`. If successful, `await`s `action` using the current `Value`, then returns a successful plain `Result`. Returns a `Task<Result>`.
+
+```csharp
+Result result = await userResult.MapAsync(user => _auditLog.RecordAsync(user.Id));
+```
+
+### `MapAsync<TResult>(Func<T, Task<TResult>> func)`
+
+An asynchronous version of `Map<TResult>`. If successful, `await`s `func` and wraps the returned value in a `Result<TResult>`. Returns a `Task<Result<TResult>>`.
+
+```csharp
+Result<string> nameResult = await userResult.MapAsync(async user =>
+{
+    return await _translator.TranslateAsync(user.Name);
+});
+```
+
 ### `Bind(Func<T, Result> func)`
 
 If successful, calls `func` with the current `Value`. `func` returns a plain `Result`. Use this when the next step doesn't need to return a value, like deleting something.
@@ -113,6 +154,24 @@ If successful, calls `func` with the current `Value`. `func` returns another `Re
 ```csharp
 Result<Order> orderResult = userResult.Bind(user => CreateOrderForUser(user));
 ```
+
+### `BindAsync(Func<T, Task<Result>> func)`
+
+An asynchronous version of `Bind(Func<T, Result>)`. If successful, `await`s `func` with the current `Value`. Returns a `Task<Result>`.
+
+```csharp
+Result deleteResult = await userResult.BindAsync(user => _repository.DeleteAsync(user.Id));
+```
+
+### `BindAsync<TResult>(Func<T, Task<Result<TResult>>> func)`
+
+An asynchronous version of `Bind<TResult>`. If successful, `await`s `func` with the current `Value`, and returns its `Result<TResult>`. Returns a `Task<Result<TResult>>`.
+
+```csharp
+Result<Order> orderResult = await userResult.BindAsync(user => CreateOrderForUserAsync(user));
+```
+
+> **Chaining tip:** Because every `...Async` method returns a `Task`, you can chain several of them together and `await` once at the end. See the updated [Async Operations](Async-Operations) page for a full example that mixes sync and async steps in one pipeline.
 
 ## Map vs. Bind — what's the difference?
 
@@ -133,17 +192,23 @@ If you use `Map` where you should use `Bind`, you would end up with something li
 
 ## Summary table
 
-| Method                                        | Purpose                                                   |
-|-------------------------------------------------|------------------------------------------------------------|
-| `Success(T value)`                              | Create a successful `Result<T>`                            |
-| `Failure(Error)`                                | Create a failed `Result<T>`                                |
-| `Try(Func<T>)`                                  | Catch exceptions, return `Result<T>`                        |
-| `TryAsync(Func<Task<T>>)`                       | Same as `Try`, for async code                               |
-| `Match(Action<T>, Action<Error>)`               | React to success/failure, no return value                   |
-| `Match<TResult>(Func<T,TResult>, Func<Error,TResult>)` | React to success/failure, return a value              |
-| `Map(Action<T>)`                                | Run a side effect, downgrade to plain `Result`               |
-| `Map<TResult>(Func<T,TResult>)`                 | Transform the value into a new `Result<TResult>`             |
-| `Bind(Func<T, Result>)`                         | Chain to a step that returns a plain `Result`                |
-| `Bind<TResult>(Func<T, Result<TResult>>)`       | Chain to a step that returns another `Result<TResult>`       |
+| Method                                                        | Purpose                                                   |
+|------------------------------------------------------------------|-------------------------------------------------------------|
+| `Success(T value)`                                                | Create a successful `Result<T>`                              |
+| `Failure(Error)`                                                  | Create a failed `Result<T>`                                  |
+| `Try(Func<T>)`                                                     | Catch exceptions, return `Result<T>`                          |
+| `TryAsync(Func<Task<T>>)`                                          | Same as `Try`, for async code                                 |
+| `Match(Action<T>, Action<Error>)`                                  | React to success/failure, no return value                     |
+| `Match<TResult>(Func<T,TResult>, Func<Error,TResult>)`             | React to success/failure, return a value                      |
+| `MatchAsync(Func<T,Task>, Func<Error,Task>)`                       | Async version of `Match`, no return value                     |
+| `MatchAsync<TResult>(Func<T,Task<TResult>>, Func<Error,Task<TResult>>)` | Async version of `Match`, returns a value                |
+| `Map(Action<T>)`                                                   | Run a side effect, downgrade to plain `Result`                |
+| `MapAsync(Func<T,Task>)`                                           | Async version of `Map(Action<T>)`                              |
+| `Map<TResult>(Func<T,TResult>)`                                    | Transform the value into a new `Result<TResult>`               |
+| `MapAsync<TResult>(Func<T,Task<TResult>>)`                         | Async version of `Map<TResult>`                                |
+| `Bind(Func<T, Result>)`                                            | Chain to a step that returns a plain `Result`                  |
+| `BindAsync(Func<T, Task<Result>>)`                                 | Async version of `Bind`                                        |
+| `Bind<TResult>(Func<T, Result<TResult>>)`                          | Chain to a step that returns another `Result<TResult>`         |
+| `BindAsync<TResult>(Func<T, Task<Result<TResult>>>)`               | Async version of `Bind<TResult>`                                |
 
 Next: see [Chaining with Map and Bind](Chaining-With-Map-And-Bind) for a step-by-step walkthrough.
