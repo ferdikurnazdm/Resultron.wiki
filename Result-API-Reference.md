@@ -78,6 +78,28 @@ string message = result.Match(
 );
 ```
 
+### `MatchAsync(Func<Task> onSuccess, Func<Error, Task> onFailure)`
+
+An asynchronous version of `Match`. Use this when your success/failure branches need to `await` something (like logging to a database, or calling another async API). Nothing is returned.
+
+```csharp
+await result.MatchAsync(
+    onSuccess: () => _logger.LogInfoAsync("Saved!"),
+    onFailure: error => _logger.LogErrorAsync(error.Description)
+);
+```
+
+### `MatchAsync<TResult>(Func<Task<TResult>> onSuccess, Func<Error, Task<TResult>> onFailure)`
+
+Same idea, but each branch returns a `Task<TResult>`, so the whole call can be `await`ed to get a final value.
+
+```csharp
+string message = await result.MatchAsync(
+    onSuccess: () => Task.FromResult("Saved!"),
+    onFailure: error => Task.FromResult($"Error: {error.Description}")
+);
+```
+
 ## Transforming and chaining
 
 ### `Map<T>(Func<T> func)`
@@ -86,6 +108,18 @@ If the result is successful, runs `func` and wraps its return value in a new `Re
 
 ```csharp
 Result<int> lengthResult = result.Map(() => "hello".Length);
+```
+
+### `MapAsync<T>(Func<Task<T>> func)`
+
+An asynchronous version of `Map`. If the result is successful, `await`s `func` and wraps the returned value in a `Result<T>`. Returns a `Task<Result<T>>`.
+
+```csharp
+Result<int> lengthResult = await result.MapAsync(async () =>
+{
+    var text = await _client.GetTextAsync();
+    return text.Length;
+});
 ```
 
 ### `Bind(Func<Result> func)`
@@ -110,18 +144,43 @@ Result<User> userResult = Result.Success()
     .Bind(() => CreateUser("John", "john@example.com")); // returns Result<User>
 ```
 
+### `BindAsync(Func<Task<Result>> func)`
+
+An asynchronous version of `Bind`. If the result is successful, `await`s `func` (which returns a `Task<Result>`) and returns its result. Returns a `Task<Result>`.
+
+```csharp
+Result finalResult = await Result.Success()
+    .BindAsync(() => SaveToDatabaseAsync(entity));
+```
+
+### `BindAsync<T>(Func<Task<Result<T>>> func)`
+
+Same idea, but the next step returns a `Task<Result<T>>` (a value-producing async step).
+
+```csharp
+Result<User> userResult = await Result.Success()
+    .BindAsync(() => CreateUserAsync("John", "john@example.com"));
+```
+
+> **Chaining tip:** All `...Async` methods return a `Task`, so you `await` the whole chain once, either at the very end, or right before you need the result. You can freely mix synchronous (`Map`, `Bind`) and asynchronous (`MapAsync`, `BindAsync`) steps — see [Async Operations](Async-Operations) for a full chaining example.
+
 ## Summary table
 
-| Method                                  | Purpose                                             |
-|------------------------------------------|-----------------------------------------------------|
-| `Success()`                              | Create a successful `Result`                        |
-| `Failure(Error)`                         | Create a failed `Result`                             |
-| `Try(Action)`                            | Catch exceptions and turn them into a `Result`       |
-| `TryAsync(Func<Task>)`                   | Same as `Try`, for async code                        |
-| `Match(Action, Action<Error>)`           | React to success/failure, no return value            |
-| `Match<TResult>(Func<TResult>, Func<Error,TResult>)` | React to success/failure, return a value  |
-| `Map<T>(Func<T>)`                        | Turn a `Result` into a `Result<T>` on success        |
-| `Bind(Func<Result>)`                     | Chain to another `Result`-returning step             |
-| `Bind<T>(Func<Result<T>>)`               | Chain to a `Result<T>`-returning step                |
+| Method                                                   | Purpose                                                |
+|------------------------------------------------------------|-----------------------------------------------------------|
+| `Success()`                                                 | Create a successful `Result`                               |
+| `Failure(Error)`                                            | Create a failed `Result`                                   |
+| `Try(Action)`                                                | Catch exceptions and turn them into a `Result`             |
+| `TryAsync(Func<Task>)`                                       | Same as `Try`, for async code                              |
+| `Match(Action, Action<Error>)`                                | React to success/failure, no return value                  |
+| `Match<TResult>(Func<TResult>, Func<Error,TResult>)`          | React to success/failure, return a value                   |
+| `MatchAsync(Func<Task>, Func<Error,Task>)`                    | Async version of `Match`, no return value                  |
+| `MatchAsync<TResult>(Func<Task<TResult>>, Func<Error,Task<TResult>>)` | Async version of `Match`, returns a value           |
+| `Map<T>(Func<T>)`                                             | Turn a `Result` into a `Result<T>` on success               |
+| `MapAsync<T>(Func<Task<T>>)`                                  | Async version of `Map`                                      |
+| `Bind(Func<Result>)`                                          | Chain to another `Result`-returning step                    |
+| `Bind<T>(Func<Result<T>>)`                                    | Chain to a `Result<T>`-returning step                        |
+| `BindAsync(Func<Task<Result>>)`                               | Async version of `Bind`                                      |
+| `BindAsync<T>(Func<Task<Result<T>>>)`                         | Async version of `Bind<T>`                                    |
 
 See also: [Result<T> API Reference](ResultT-API-Reference).
