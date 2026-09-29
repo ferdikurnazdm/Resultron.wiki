@@ -1,128 +1,95 @@
 # Async Operations
 
-Modern C# code often uses `async`/`await`, for example when calling a database or a web API. Resultron fully supports this: almost every method has an `...Async` twin (`MatchAsync`, `MapAsync`, `BindAsync`), in addition to `TryAsync`.
+Most Resultron methods have an `...Async` version: `MapAsync`, `BindAsync`, `EnsureAsync`, `TapAsync`, `OnSuccessAsync`, `OnFailureAsync`, `MatchAsync`, and `TryAsync`.
 
-## `Result.TryAsync` (no return value)
-
-Use this for an asynchronous action that does not return a value, like saving something:
+## TryAsync
 
 ```csharp
-var result = await Result.TryAsync(async () =>
+Result result = await Result.TryAsync(async () =>
 {
     await _repository.SaveAsync(entity);
 });
-
-result.Match(
-    onSuccess: () => Console.WriteLine("Saved."),
-    onFailure: error => Console.WriteLine($"Error: {error.Description}")
-);
 ```
 
-If `SaveAsync` throws an exception, it is automatically caught and converted into a failed `Result`, exactly like the synchronous `Try`.
-
-## `Result<T>.TryAsync` (with a return value)
-
-Use this when the asynchronous action returns a value:
-
 ```csharp
-Result<User> result = await Result<User>.TryAsync(async () =>
-{
-    return await _repository.GetByIdAsync(id);
-});
-
-result.Match(
-    onSuccess: user => Console.WriteLine($"Found: {user.Name}"),
-    onFailure: error => Console.WriteLine($"Error: {error.Description}")
-);
+Result<User> result = await Result<User>.TryAsync(
+    () => _repository.GetByIdAsync(id));
 ```
 
-## Async chaining: `MapAsync` and `BindAsync`
+If the code throws, the exception becomes a failed result. You can also pass an error handler. See [Handling Exceptions with Try](Handling-Exceptions-With-Try).
 
-Resultron now provides full async equivalents of `Map` and `Bind`, so you can build a chain where **each step itself is asynchronous**, without breaking out of the chain to `await` manually in between:
+## Async steps: MapAsync and BindAsync
 
-- `MapAsync` — async version of `Map`. Use it for a step that transforms a value but does not return a `Result` by itself (it just happens to be `async`).
-- `BindAsync` — async version of `Bind`. Use it for a step that returns a `Result`/`Result<T>` wrapped in a `Task` (an async step that can itself succeed or fail).
-
-Both exist on `Result` and on `Result<T>`, and both return a `Task`, so you `await` the whole chain, usually once at the end.
-
-### Example: a fully async pipeline
+- `MapAsync`: the step is `async` and returns a plain value.
+- `BindAsync`: the step is `async` and returns a `Result` or `Result<T>`.
 
 ```csharp
-public async Task<Result<Order>> PlaceOrderAsync(Guid userId, Guid productId)
-{
-    var userResult = await Result<User>.TryAsync(() => _users.GetByIdAsync(userId));
-
-    var validatedResult = await userResult.BindAsync(user => ValidateUserCanOrderAsync(user));
-
-    var orderResult = await validatedResult.BindAsync(user => CreateOrderAsync(user, productId));
-
-    return await orderResult.MapAsync(async order =>
+Result<string> text = await Result<int>
+    .Success(42)
+    .MapAsync(async value =>
     {
-        await _auditLog.RecordAsync(order.Id);
-        return order;
+        await Task.Delay(10);
+        return value.ToString();
     });
-}
+
+Result<string> bound = await Result<int>
+    .Success(42)
+    .BindAsync(async value =>
+    {
+        await Task.Delay(10);
+        return Result<string>.Success($"Value: {value}");
+    });
 ```
 
-> **Note:** Each `...Async` method returns a `Task<Result<...>>`, not a `Result<...>` directly. This is different from the synchronous `Map`/`Bind`, which can be chained one after another without any `await` in between. With `MapAsync`/`BindAsync`, you need to `await` **each step** before calling the next one on it, as shown above. This keeps the code simple and avoids nesting `Task`s inside `Result`s.
+## Chain without awaiting every step
 
-### Mixing synchronous and asynchronous steps
-
-You don't have to make every step async. Mix `Map`/`Bind` (sync) and `MapAsync`/`BindAsync` (async) freely, in whatever order your logic needs:
+The extension methods also work on `Task<Result>` and `Task<Result<T>>`. This means you can chain many async steps and `await` **once**:
 
 ```csharp
-public async Task<Result<string>> GetWelcomeMessageAsync(Guid userId)
+public Task<Result<string>> GetUpperNameAsync(Guid id)
 {
-    var userResult = await Result<User>.TryAsync(() => _users.GetByIdAsync(userId));
-
-    return userResult
-        .Bind(user => ValidateUser(user))          // sync step
-        .Map(user => user.Name)                    // sync step
-        .Map(name => $"Welcome, {name}!");          // sync step
+    return _service.GetByIdAsync(id)                       // Task<Result<User>>
+        .EnsureAsync(
+            user => user.Name.Length >= 2,
+            new Error("User.InvalidName", "Name is too short."))
+        .MapAsync(user => user.Name.ToUpper());            // Task<Result<string>>
 }
 ```
 
-```csharp
-public async Task<Result> DeactivateUserAsync(Guid userId)
-{
-    var userResult = await Result<User>.TryAsync(() => _users.GetByIdAsync(userId));
+Each step returns a `Task`, so the next step can start on it right away. If any step fails, the later steps are skipped.
 
-    return await userResult
-        .Bind(user => ValidateCanDeactivate(user))   // sync validation
-        .BindAsync(user => _users.DeactivateAsync(user.Id)); // async save
-}
-```
-
-## Async `Match`
-
-`MatchAsync` lets your success/failure branches themselves be `async`, for example to send a notification or write to a log asynchronously:
+Sample app example (bind two async steps):
 
 ```csharp
-await result.MatchAsync(
-    onSuccess: user => _notifier.SendWelcomeEmailAsync(user),
-    onFailure: error => _logger.LogErrorAsync(error.Description)
-);
+var updated = await createdUser.BindAsync(user =>
+    service.UpdateNameAsync(user.Id, "New Name"));
 ```
 
-Or, to compute a final value asynchronously:
+## Mix sync and async steps
+
+You can use normal and async steps together. The sync step can take a lambda, and the async step can take an `async` lambda:
 
 ```csharp
-string message = await result.MatchAsync(
-    onSuccess: user => Task.FromResult($"Welcome, {user.Name}!"),
-    onFailure: error => Task.FromResult($"Error: {error.Description}")
-);
+Result<string> result = await Result<int>
+    .Success(42)
+    .Ensure(value => value > 0, new Error("value.invalid", "Must be positive."))
+    .MapAsync(async value =>
+    {
+        await Task.Delay(10);
+        return $"Value: {value}";
+    });
 ```
 
-## Full method list
+## Where the async methods exist
 
-| Method                                             | Where it exists       | Purpose                                             |
-|-----------------------------------------------------|------------------------|--------------------------------------------------------|
-| `Result.TryAsync(Func<Task>)`                       | `Result`               | Catch exceptions from an async action                 |
-| `Result<T>.TryAsync(Func<Task<T>>)`                 | `Result<T>`             | Catch exceptions from an async function               |
-| `MatchAsync(...)`                                   | `Result`, `Result<T>`  | React to success/failure asynchronously                |
-| `MapAsync(...)`                                     | `Result`, `Result<T>`  | Transform the value asynchronously                      |
-| `BindAsync(...)`                                    | `Result`, `Result<T>`  | Chain to another async, `Result`-returning step         |
+| Method           | On `Result` / `Result<T>` | On `Task<Result>` / `Task<Result<T>>` |
+|------------------|---------------------------|----------------------------------------|
+| `MapAsync`       | Yes (async step)          | Yes (sync or async step)               |
+| `BindAsync`      | Yes (async step)          | Yes (sync or async step)               |
+| `EnsureAsync`    | Yes (async rule)          | Yes (sync or async rule)               |
+| `TapAsync`       | Yes (async action)        | Yes (sync or async action)             |
+| `MatchAsync`     | Yes                       | Yes                                    |
+| `OnSuccessAsync` | Yes                       | -                                      |
+| `OnFailureAsync` | Yes                       | -                                      |
 
-See the full method signatures on the [Result API Reference](Result-API-Reference) and [Result<T> API Reference](ResultT-API-Reference) pages.
-
-Next: see a full, realistic example in [Full Example](Full-Example).
+Next: [Maybe](Maybe).

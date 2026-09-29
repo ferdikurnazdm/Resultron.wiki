@@ -1,85 +1,99 @@
 # Handling Exceptions with Try
 
-Sometimes you need to call code that might throw an exception — for example, parsing text, reading a file, or calling an external library. Resultron gives you `Try` and `TryAsync` to catch these exceptions automatically and turn them into a `Result`.
+Sometimes you must call code that can throw: parsing text, reading a file, calling a library. `Try` and `TryAsync` catch the exception and give you a `Result`.
 
-## Why not just use try/catch?
+## Why not write try/catch yourself?
 
-You could write this manually:
+You can:
 
 ```csharp
 Result<int> result;
 try
 {
-    var value = int.Parse(input);
-    result = Result<int>.Success(value);
+    result = Result<int>.Success(int.Parse(input));
 }
 catch (Exception ex)
 {
-    result = Result<int>.Failure(new Error(ex.GetType().Name, ex.Message));
+    result = Result<int>.Failure(new Error(ex.GetType().Name, ex.Message, ex));
 }
 ```
 
-This works, but it is repetitive. `Try` does this exact pattern for you in one line:
+`Try` does the same in one line:
 
 ```csharp
 Result<int> result = Result<int>.Try(() => int.Parse(input));
 ```
 
-## `Result.Try` (no return value)
+## The four `Try` methods
 
-Use this when the action does not return anything:
+| Method                                         | Use it when                          |
+|------------------------------------------------|--------------------------------------|
+| `Result.Try(Action)`                           | The code returns nothing             |
+| `Result<T>.Try(Func<T>)`                       | The code returns a value             |
+| `Result.TryAsync(Func<Task>)`                  | Async code, returns nothing          |
+| `Result<T>.TryAsync(Func<Task<T>>)`            | Async code, returns a value          |
+
+### No return value
 
 ```csharp
-Result result = Result.Try(() =>
-{
-    File.Delete("temp.txt");
-});
+Result result = Result.Try(() => File.Delete("temp.txt"));
 
 result.Match(
     onSuccess: () => Console.WriteLine("File deleted."),
-    onFailure: error => Console.WriteLine($"Could not delete file: {error.Description}")
-);
+    onFailure: error => Console.WriteLine($"Could not delete file: {error.Description}"));
 ```
 
-## `Result<T>.Try` (with a return value)
-
-Use this when the action returns a value:
+### With a return value
 
 ```csharp
 Result<int> result = Result<int>.Try(() => int.Parse("abc"));
 
 result.Match(
     onSuccess: value => Console.WriteLine($"Parsed: {value}"),
-    onFailure: error => Console.WriteLine($"Could not parse: {error.Description}")
-);
-// Output: Could not parse: The input string 'abc' was not in a correct format.
+    onFailure: error => Console.WriteLine($"Could not parse: {error.Description}"));
 ```
 
-## What goes into the Error?
+> **Tip:** If you want to use `Map` or `Bind` after `Try`, use `Result<T>.Try`, for example `Result<int>.Try(...)`. `Result.Try` returns a plain `Result` with no value.
 
-When an exception is caught, Resultron builds the `Error` like this:
+## What is inside the Error?
+
+If you do not give an error handler, Resultron builds the error like this:
 
 ```csharp
-new Error(Code: ex.GetType().Name, Description: ex.Message)
+new Error(
+    Code: ex.GetType().Name,     // for example "FormatException"
+    Description: ex.Message,
+    Exception: ex);
 ```
 
-- `Code` becomes the exception's **class name**, for example `"FormatException"`, `"IOException"`, or `"NullReferenceException"`.
-- `Description` becomes the exception's **message text**.
+So even unexpected exceptions become structured errors, and the original exception is kept in `error.Exception`.
 
-This means you get a structured error even from unexpected exceptions, without writing any extra code.
+## Your own error handler
 
-## A note on null checks
-
-Both `Try` methods check that you actually passed in an action:
+Every `Try` and `TryAsync` method has a second version that takes an **error handler**. Use it to turn an exception into your own `Error`:
 
 ```csharp
-ArgumentNullException.ThrowIfNull(action);
+Result<int> result = Result<int>.Try(
+    () => int.Parse(input),
+    ex => new Error("Parse.Failed", "The input is not a valid number."));
 ```
 
-If you pass `null` instead of a real function, Resultron throws an `ArgumentNullException` immediately. This is different from a normal "failure" — it means your code has a bug (calling `Try` with nothing to run), so it fails loudly instead of quietly returning a failed `Result`.
+Resultron adds the caught exception to your error for you (it calls `CausedBy(ex)`). You do not need to do it.
 
-## When should you still use a real try/catch?
+Async example:
 
-`Try` is great for turning **expected, recoverable** problems (like bad user input) into a `Result`. For truly exceptional situations that your program cannot recover from (like running out of memory, or a critical startup failure), a normal `try/catch` (or letting the exception crash the app) may still be the right choice.
+```csharp
+Result<User> result = await Result<User>.TryAsync(
+    () => _repository.GetByIdAsync(id),
+    ex => new Error("User.LoadFailed", "Could not load the user."));
+```
 
-Next: [Async Operations](Async-Operations) shows how to use `TryAsync` in real `async` code.
+## Null checks
+
+`Try` throws an `ArgumentNullException` right away if you pass `null` instead of a function (or a null error handler). This is a bug in your code, so it fails loudly. It is not turned into a failed `Result`.
+
+## When to still use try/catch
+
+`Try` is great for **expected, recoverable** problems, like bad input. For problems your program cannot recover from (out of memory, broken startup), a normal `try/catch`, or letting the app crash, can be the right choice.
+
+Next: [Chaining with Map and Bind](Chaining-With-Map-And-Bind).

@@ -1,58 +1,75 @@
-# FAQ (Frequently Asked Questions)
+# FAQ
 
 ### What is the "Result pattern"?
 
-It's a simple design idea: instead of throwing an exception when something fails, a method **returns an object** that says "this succeeded" or "this failed, and here is why." This makes error handling explicit and visible in your code, instead of hidden inside exceptions.
+Instead of throwing an exception when something fails, a method **returns an object**. The object says "this worked" or "this failed, and here is why". Error handling becomes visible in your code.
 
 ### Is Resultron only for C#?
 
-Yes. Resultron is a .NET library written in C#, and it targets **.NET 10**.
+Yes. It is a .NET library written in C#. It targets **.NET 8** and **.NET 10**.
 
 ### Does Resultron replace exceptions completely?
 
-No. Resultron is best for **expected** failures — things like "invalid input," "not found," or "already exists," which are a normal part of your business logic. Real, unexpected exceptions (like a bug, or a server crashing) can still be thrown and caught normally. Resultron's `Try`/`TryAsync` methods simply give you an easy way to convert an exception into a `Result` when you want to.
+No. Use Resultron for **expected** failures: invalid input, "not found", "already exists". Real unexpected problems (bugs, crashes) can still be thrown. `Try` and `TryAsync` are there when you want to turn an exception into a `Result`.
 
 ### What is the difference between `Result` and `Result<T>`?
 
-- `Result`: for operations with **no return value** (success or failure only). Example: deleting a record.
-- `Result<T>`: for operations that **return a value** on success. Example: fetching a user (`Result<User>`).
+- `Result`: no return value. Example: delete a record.
+- `Result<T>`: returns a value on success. Example: `Result<User>`.
 
 ### What is the difference between `Map` and `Bind`?
 
-- `Map`: use it for a step that is a **plain function** and cannot fail on its own (like turning a number into text).
-- `Bind`: use it for a step that **already returns a `Result`/`Result<T>`** (a step that can succeed or fail by itself).
+- `Map`: your step is a **plain function** that cannot fail. Example: number to text.
+- `Bind`: your step **already returns a `Result`** and can fail on its own.
 
-See [Chaining with Map and Bind](Chaining-With-Map-And-Bind) for more details and examples.
+See [Chaining with Map and Bind](Chaining-With-Map-And-Bind).
+
+### What is the difference between `Result<T>` and `Maybe<T>`?
+
+`Result<T>` explains **why** there is no value (an `Error`). `Maybe<T>` only says there is no value. Use `Maybe<T>` when "nothing" is normal. See [Maybe](Maybe).
+
+### What is the difference between `Tap` and `OnSuccess`?
+
+There is no difference in behavior. Both run your code on success and return the same result. Use the name you like. `OnFailure` is the failure-side partner. See [Side Effects](Side-Effects-Tap-OnSuccess-OnFailure).
+
+### How do I check a rule inside a pipeline?
+
+Use `Ensure` (or `Where`). See [Validation with Ensure and LINQ](Validation-With-Ensure-And-LINQ).
 
 ### What happens if I read `.Value` on a failed `Result<T>`?
 
-You will get the **default value** for that type (for example `null` for a class, `0` for an `int`), not an exception. This is why you should always check `IsSuccess` (or use `Match`) before reading `.Value`, so you don't accidentally use a meaningless default value.
+You get the **default value** (`null` for classes, `0` for `int`). It does not throw. Check `IsSuccess` first, or use `Match`.
 
-### Can I create a `Result` that is successful AND has an error?
+(For `Maybe<T>` it is different: `.Value` **throws** an `InvalidOperationException` when there is no value.)
 
-No. Resultron checks this internally and will throw an `ArgumentException` if you try. A result must either be:
+### Can a `Result` be successful and also have an error?
 
-- Successful, with `Error.None`, or
-- Failed, with a real `Error`.
+No. Resultron throws an `ArgumentException` if you try. A result is either successful with `Error.None`, or failed with a real error.
 
-This keeps every `Result` object trustworthy and consistent.
+### Why don't I see `Map`, `Bind` or `Match` in IntelliSense?
+
+They are extension methods. Add `using Resultron;` at the top of the file.
 
 ### Does Resultron support async/await?
 
-Yes, through `Result.TryAsync` and `Result<T>.TryAsync`. See [Async Operations](Async-Operations).
+Yes. See [Async Operations](Async-Operations).
 
-### What does the "error aggregation" and "paged results" mentioned in the project description mean?
+### Can a result hold many errors?
 
-These are features mentioned in the project's short description as part of its vision, but they are **not yet available** in the current version of the source code. This wiki documents the features that exist today: `Result`, `Result<T>`, `Error`, `Try`/`TryAsync`, `Map`, `Bind`, and `Match`. Check the project's [CHANGELOG](https://github.com/ferdikurnazdm/Resultron/blob/main/CHANGELOG.md) for the latest updates.
+No. Since 1.5.1, a result holds a **single** `Error`. The old multi-error APIs and `Combine` were removed. If you need more details, use `Error.Metadata`.
+
+### The package description mentions "error aggregation" and "paged results". Are they available?
+
+No. These words appear in the NuGet description and on the project's web page, but the library does not contain them. This wiki only covers what exists in the code.
 
 ### Where can I see more examples?
 
-Check the [Full Example](Full-Example) page, or look at the `sample/Resultron.Sample` folder in the repository.
+Read [Full Example](Full-Example), or open the `sample/Resultron.Sample` folder in the repository. The `src/Snippets` project also has many small, working examples.
 
 ### Is Resultron free to use?
 
-Yes. It is released under the **MIT License**, which allows free use, modification, and distribution, including in commercial projects.
+Yes. It uses the **MIT License**. You can use it in commercial projects.
 
 ### How do I report a bug or contribute?
 
-See the project's `CONTRIBUTING.md` and `CODE_OF_CONDUCT.md` files in the repository. Bug reports and feature requests can be opened as [GitHub Issues](https://github.com/ferdikurnazdm/Resultron/issues).
+Read `CONTRIBUTING.md` and `CODE_OF_CONDUCT.md` in the repository. You can open bug reports and feature requests as [GitHub Issues](https://github.com/ferdikurnazdm/Resultron/issues).

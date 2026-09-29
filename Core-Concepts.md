@@ -1,10 +1,10 @@
 # Core Concepts
 
-This page explains the main building blocks of Resultron in simple terms.
+This page explains the main building blocks of Resultron.
 
-## 1. The Problem Resultron Solves
+## 1. The problem
 
-In normal C# code, when something fails, you often throw an exception:
+Normally, C# code throws an exception when something fails:
 
 ```csharp
 public User GetUser(Guid id)
@@ -16,106 +16,101 @@ public User GetUser(Guid id)
 }
 ```
 
-This works, but exceptions have some downsides:
+Exceptions are good for **unexpected** problems. But "user not found" is a normal business case. Exceptions for normal cases can be slow, and the caller can forget to catch them.
 
-- They are meant for **unexpected** problems, not everyday business rules (like "user not found").
-- They can be slow if used too often.
-- The caller must remember to wrap the call in `try/catch`, or the app might crash.
-
-Resultron solves this by returning a **Result object** instead of throwing an exception for expected failures (like validation errors, "not found", etc.).
+Resultron returns a **Result object** for expected failures.
 
 ## 2. `Result` and `Result<T>`
 
-There are two main types:
-
 ### `Result`
 
-Use this when an operation does **not** return a value, only success or failure. Example: deleting a user, saving data, sending an email.
+Use it when an operation returns **no value**. Example: delete a file, send an email.
 
 ```csharp
-Result result = Result.Success();
-Result result2 = Result.Failure(new Error("Save.Failed", "Could not save the file."));
+Result ok = Result.Success();
+Result failed = Result.Failure(new Error("Save.Failed", "Could not save the file."));
 ```
 
 ### `Result<T>`
 
-Use this when an operation **returns a value** on success. `T` is the type of that value (for example `Result<User>`, `Result<int>`, `Result<List<string>>`).
+Use it when an operation **returns a value** on success.
 
 ```csharp
-Result<int> parsed = Result<int>.Success(42);
+Result<int> ok = Result<int>.Success(42);
 Result<int> failed = Result<int>.Failure(new Error("Parse.Failed", "Not a number."));
 ```
 
-Both `Result` and `Result<T>` share the same basic properties, because they both inherit from an internal base class:
+### Shared properties
 
-| Property    | Type      | Meaning                                      |
-|-------------|-----------|-----------------------------------------------|
-| `IsSuccess` | `bool`    | `true` if the operation succeeded            |
-| `IsFailure` | `bool`    | Opposite of `IsSuccess`                      |
-| `Error`     | `Error`   | Details about the failure (empty if success) |
+Both types have these properties:
 
-`Result<T>` adds one more property:
+| Property    | Type    | Meaning                                              |
+|-------------|---------|------------------------------------------------------|
+| `IsSuccess` | `bool`  | `true` if the operation succeeded                    |
+| `IsFailure` | `bool`  | The opposite of `IsSuccess`                          |
+| `Error`     | `Error` | Details about the failure. `Error.None` on success.  |
 
-| Property | Type | Meaning                                  |
-|----------|------|-------------------------------------------|
-| `Value`  | `T`  | The actual result value (only valid on success) |
+`Result<T>` also has:
 
-## 3. The `Error` type
+| Property | Type | Meaning                                                    |
+|----------|------|------------------------------------------------------------|
+| `Value`  | `T`  | The result value. Only meaningful when `IsSuccess` is true |
 
-`Error` is a simple record that describes what went wrong:
+> **Careful:** On a failed `Result<T>`, `Value` is the default value (for example `null` or `0`). It does **not** throw. Always check `IsSuccess` or use [`Match`](Reading-Results-With-Match).
+
+### Common interface
+
+Both types come from `BaseResult`, which implements `IBaseResult`. If you write code that must accept any result, use `IBaseResult`:
 
 ```csharp
-public sealed record Error(string Code, string? Description = null)
+void Print(IBaseResult result)
 {
-    public static readonly Error None = new("Error.None");
+    if (result.IsSuccess)
+        Console.WriteLine("Operation succeeded.");
+    else
+        Console.WriteLine($"Operation failed: {result.Error.Description}");
 }
 ```
 
-- `Code`: A short, unique identifier for the error, like `"User.NotFound"` or `"Validation.InvalidEmail"`. This is useful for checking *which* error happened in code, or for mapping errors to HTTP status codes in a web API.
-- `Description`: A human-readable message, like `"User with id '123' was not found."` This is useful for logs or messages shown to users.
-- `Error.None`: A special "no error" value. It is used automatically when a `Result` is successful.
+## 3. The safety check
 
-### A good practice: define your errors in one place
-
-Many projects create a static class to hold all their error messages, like this:
-
-```csharp
-public static class UserErrors
-{
-    public static Error NotFound(Guid id) =>
-        new("User.NotFound", $"User with id '{id}' was not found.");
-
-    public static Error EmailAlreadyExists(string email) =>
-        new("User.EmailAlreadyExists", $"A user with email '{email}' already exists.");
-
-    public static Error InvalidName =>
-        new("User.InvalidName", "Name must be at least 2 characters.");
-}
-```
-
-This keeps your error messages organized and easy to reuse.
-
-## 4. The safety check inside `Result`
-
-Resultron makes sure a `Result` is never in a broken state. Internally, it checks:
+A result can never be in a broken state. Resultron checks this when the result is created:
 
 - A **successful** result must **not** have an error.
 - A **failed** result **must** have an error.
 
-If you try to create a broken combination (for example, success *with* an error), Resultron throws an `ArgumentException` right away. This protects your code from confusing bugs.
+If you break this rule, Resultron throws an `ArgumentException`. The constructors are private, so you normally use `Success` and `Failure`, and this cannot happen by accident.
 
-## 5. Implicit conversions
+## 4. Implicit conversions
 
-To make code shorter, Resultron allows you to convert an `Error` directly into a `Result` (or `Result<T>`), and a value directly into a `Result<T>`:
+You can return an `Error` or a value directly. The compiler converts it for you:
 
 ```csharp
-Result result = someError;       // same as Result.Failure(someError)
-Result<int> result2 = 42;        // same as Result<int>.Success(42)
-Result<int> result3 = someError; // same as Result<int>.Failure(someError)
+Result result = someError;        // same as Result.Failure(someError)
+Result<int> result2 = 42;         // same as Result<int>.Success(42)
+Result<int> result3 = someError;  // same as Result<int>.Failure(someError)
 ```
 
-This is called an **implicit conversion**. It means you often don't need to write `.Success()` or `.Failure()` explicitly — the compiler figures it out for you.
+This makes methods short:
 
----
+```csharp
+public Result<int> Divide(int a, int b)
+{
+    if (b == 0)
+        return new Error("Math.DivideByZero", "You cannot divide by zero.");
 
-Next: see the full list of methods in [Result API Reference](Result-API-Reference) and [Result<T> API Reference](ResultT-API-Reference).
+    return a / b;
+}
+```
+
+## 5. Where the methods live
+
+`Result` and `Result<T>` only hold the state (success/failure, value, error) and the creation methods (`Success`, `Failure`, `Try`, `TryAsync`).
+
+All the pipeline methods (`Map`, `Bind`, `Match`, `Ensure`, `Tap`, `OnSuccess`, `OnFailure`, and more) are **extension methods**. You get them with `using Resultron;`. You call them the normal way:
+
+```csharp
+var name = result.Map(user => user.Name);
+```
+
+Next: [Errors](Errors).

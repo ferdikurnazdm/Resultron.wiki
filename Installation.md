@@ -1,52 +1,44 @@
 # Installation
 
-Resultron is published on NuGet, so adding it to your project is easy.
+Resultron is published on NuGet.
 
 ## Requirements
 
-- .NET SDK that supports **.NET 10** (the library targets `net10.0`).
-- A C# project (console app, web API, class library, etc.).
+- .NET SDK 8 or newer. The library targets `net8.0` and `net10.0`.
+- Any C# project: console app, web API, class library, and so on.
 
 ## Install with the .NET CLI
-
-Open a terminal in your project folder and run:
 
 ```bash
 dotnet add package Resultron
 ```
 
-## Install with the NuGet Package Manager (Visual Studio)
+## Install with Visual Studio
 
 1. Right-click your project in **Solution Explorer**.
-2. Select **Manage NuGet Packages...**
+2. Choose **Manage NuGet Packages...**
 3. Search for **Resultron**.
 4. Click **Install**.
 
-## Install with PackageReference (manual)
+## Install with PackageReference
 
-You can also add it directly inside your `.csproj` file:
+Add this to your `.csproj` file:
 
 ```xml
 <ItemGroup>
-    <PackageReference Include="Resultron" Version="*" />
+    <PackageReference Include="Resultron" Version="1.5.1" />
 </ItemGroup>
 ```
 
-Replace `*` with the exact version you want, for example `1.4.1`.
-
 ## Add the using statement
-
-Once installed, add this line at the top of your C# file:
 
 ```csharp
 using Resultron;
 ```
 
-Now you can use `Result`, `Result<T>`, and `Error` in your code.
+This line is **important**. Methods like `Map`, `Bind`, `Match` and `Ensure` are extension methods. They only appear when you have `using Resultron;`.
 
-## Verify it works
-
-Try this small test in a console app:
+## Check that it works
 
 ```csharp
 using Resultron;
@@ -55,6 +47,6 @@ var result = Result.Success();
 Console.WriteLine(result.IsSuccess); // True
 ```
 
-If this prints `True`, the installation worked correctly.
+If you see `True`, the installation worked.
 
-Next: learn about the [Core Concepts](Core-Concepts) of the library.
+Next: [Core Concepts](Core-Concepts).

@@ -1,33 +1,84 @@
 # Chaining with Map and Bind
 
-One of the best parts of Resultron is that you can connect many steps into one clean "pipeline." If any step fails, the whole chain stops automatically, and the error flows to the end. You don't need `if` checks after every single line.
+You can connect many steps into one pipeline. If one step fails, the rest are **skipped**, and the error moves to the end. You do not need an `if` after every line.
+
+## Map or Bind?
+
+| Method | Your next step is...                                        | Can it fail on its own? |
+|--------|-------------------------------------------------------------|-------------------------|
+| `Map`  | a **plain function** that returns a normal value            | No                      |
+| `Bind` | a function that **returns a `Result` or `Result<T>`**       | Yes                     |
+
+If you use `Map` where you need `Bind`, you get `Result<Result<T>>`. That is confusing. `Bind` "flattens" it.
+
+## Map examples
+
+`Result<T>` to `Result<TOut>`:
+
+```csharp
+Result<string> text = Result<int>
+    .Success(42)
+    .Map(value => value * 2)
+    .Map(value => $"Value: {value}");
+
+Console.WriteLine(text.Value); // Value: 84
+```
+
+`Result` (no value) to `Result<TOut>`:
+
+```csharp
+Result<int> number = Result.Success().Map(() => 42);
+```
+
+If the source result is a failure, `Map` does **not** run your function. The same error moves on.
+
+## Bind examples
+
+There are four shapes:
+
+```csharp
+// Result -> Result
+Result a = Result.Success().Bind(() => Result.Success());
+
+// Result -> Result<T>
+Result<int> b = Result.Success().Bind(() => Result<int>.Success(42));
+
+// Result<T> -> Result
+Result c = Result<int>.Success(42).Bind(value =>
+    value > 0
+        ? Result.Success()
+        : Result.Failure(new Error("value.invalid", "Value must be greater than zero.")));
+
+// Result<T> -> Result<TOut>
+Result<string> d = Result<int>.Success(42).Bind(value =>
+    Result<string>.Success(value.ToString()));
+```
 
 ## A simple chain
 
 ```csharp
-var result = Result.Success()
+string message = Result.Success()
     .Bind(ValidateName)
     .Bind(ValidateEmail)
     .Bind(SaveUser)
     .Match(
         onSuccess: () => "User created successfully.",
-        onFailure: error => $"Failed: {error.Description}"
-    );
+        onFailure: error => $"Failed: {error.Description}");
 ```
 
-What happens here, step by step:
+Step by step:
 
-1. `Result.Success()` starts the chain in a successful state.
-2. `.Bind(ValidateName)` runs `ValidateName`. If it fails, the chain stops here and skips the remaining steps.
-3. `.Bind(ValidateEmail)` only runs if step 2 succeeded.
-4. `.Bind(SaveUser)` only runs if step 3 succeeded.
-5. `.Match(...)` turns the final result (success or failure) into a plain string message.
+1. `Result.Success()` starts the chain.
+2. `Bind(ValidateName)` runs. If it fails, the chain stops.
+3. `Bind(ValidateEmail)` only runs if step 2 worked.
+4. `Bind(SaveUser)` only runs if step 3 worked.
+5. `Match` turns the final result into a string.
 
-This means you get **one place** (the `Match` at the end) to handle both success and failure, instead of writing `if (result.IsFailure) return ...` after every step.
+(In this example each step is a method that returns a plain `Result`.)
 
-## A real example: creating a user
+## A real example: create a user
 
-This example is adapted from the project's sample app. It validates a name and email, checks for duplicates, and then saves the user — all in one chain:
+From the sample app:
 
 ```csharp
 public Result<User> Create(string name, string email)
@@ -37,58 +88,25 @@ public Result<User> Create(string name, string email)
         .Bind(() => CheckEmailUniqueness(email))
         .Bind(() => SaveUser(name, email));
 }
-
-private static Result ValidateName(string name)
-{
-    return name.Length >= 2
-        ? Result.Success()
-        : Result.Failure(UserErrors.InvalidName);
-}
-
-private static Result ValidateEmail(string email)
-{
-    return email.Contains('@')
-        ? Result.Success()
-        : Result.Failure(UserErrors.InvalidEmail);
-}
-
-private Result CheckEmailUniqueness(string email)
-{
-    return _repository.EmailExists(email)
-        ? Result.Failure(UserErrors.EmailAlreadyExists(email))
-        : Result.Success();
-}
-
-private Result<User> SaveUser(string name, string email)
-{
-    var user = new User(Guid.NewGuid(), name, email, DateTime.UtcNow);
-    return _repository.Add(user);
-}
 ```
 
-If `name` is too short, `ValidateName` fails, and `ValidateEmail`, `CheckEmailUniqueness`, and `SaveUser` are **never called**. The caller of `Create` simply gets back a failed `Result<User>` with a clear error, like `"User.InvalidName"`.
+If the name is too short, the other three steps never run. The caller gets a failed `Result<User>` with the code `User.InvalidName`.
 
-## Updating a value with Map and Bind together
-
-Here is an example that mixes both `Map` and `Bind` to update a user's name:
+## Map and Bind together
 
 ```csharp
 public Result<User> UpdateName(Guid id, string newName)
 {
     return ValidateName(newName)
-        .Bind(() => _repository.GetById(id))     // Result -> Result<User>
-        .Map(user => new User(user.Id, newName, user.Email, user.CreatedAt)) // Result<User> -> Result<User>
-        .Bind(_repository.Update);               // Result<User> -> Result<User>
+        .Bind(() => _repository.GetById(id))   // Result -> Result<User>   (can fail)
+        .Map(user => new User(user.Id, newName, user.Email, user.CreatedAt)) // cannot fail
+        .Bind(_repository.Update);             // Result<User> -> Result<User> (can fail)
 }
 ```
 
-- `.Bind(() => _repository.GetById(id))`: fetches the user. This step can fail (user not found), so it uses `Bind`.
-- `.Map(user => ...)`: creates an updated copy of the user with the new name. This step **cannot fail** by itself, it's just a plain transformation, so it uses `Map`.
-- `.Bind(_repository.Update)`: saves the updated user. Saving can fail, so it uses `Bind` again.
+## Without chaining
 
-## Why chaining is useful
-
-Without chaining, the same code might look like this:
+The same logic without a pipeline is longer:
 
 ```csharp
 var nameCheck = ValidateName(newName);
@@ -99,15 +117,9 @@ var userResult = _repository.GetById(id);
 if (userResult.IsFailure)
     return Result<User>.Failure(userResult.Error);
 
-var updatedUser = new User(userResult.Value.Id, newName, userResult.Value.Email, userResult.Value.CreatedAt);
+var updated = new User(userResult.Value.Id, newName, userResult.Value.Email, userResult.Value.CreatedAt);
 
-var saveResult = _repository.Update(updatedUser);
-if (saveResult.IsFailure)
-    return Result<User>.Failure(saveResult.Error);
-
-return saveResult;
+return _repository.Update(updated);
 ```
 
-The chained version does the exact same thing, but is much shorter and easier to read.
-
-Next: see [Handling Exceptions with Try](Handling-Exceptions-With-Try) to learn how Resultron wraps exceptions automatically.
+Next: [Validation with Ensure and LINQ](Validation-With-Ensure-And-LINQ).
