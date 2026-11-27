@@ -26,9 +26,23 @@ Add this to your `.csproj` file:
 
 ```xml
 <ItemGroup>
-    <PackageReference Include="Resultron" Version="1.5.1" />
+    <PackageReference Include="Resultron" Version="1.7.2" />
 </ItemGroup>
 ```
+
+## Install the test package (optional)
+
+For readable unit tests, add the FluentAssertions integration to your **test project**:
+
+```bash
+dotnet add package Resultron.FluentAssertions
+```
+
+See [FluentAssertions Integration](FluentAssertions-Integration) and [Packages](Packages).
+
+## The analyzer comes with the package
+
+Since 1.6.1 the `Resultron` package also contains an analyzer. It warns you when a `Result` is ignored (`RES001`). No extra install is needed. See [Analyzers](Analyzers).
 
 ## Add the using statement
 

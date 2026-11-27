@@ -1,6 +1,6 @@
 # API Reference
 
-A short list of everything in Resultron 1.5.1. Add `using Resultron;` to use it.
+A short list of everything in the core Resultron 1.7.2 package. Testing assertions are on [FluentAssertions API Reference](FluentAssertions-API-Reference). The analyzer is on [Analyzers](Analyzers). Add `using Resultron;` to use it.
 
 Legend: **R** = `Result`, **R&lt;T&gt;** = `Result<T>`, **Task&lt;R&gt;** = `Task<Result>` / `Task<Result<T>>`.
 

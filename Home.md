@@ -2,7 +2,7 @@
 
 Welcome to the **Resultron** wiki. This wiki uses simple English, so it is easy to read even if you are new to the "Result pattern".
 
-This wiki matches **Resultron 1.5.1**.
+This wiki matches **Resultron 1.7.2** (core) and **Resultron.FluentAssertions 1.0.1**.
 
 ## What is Resultron?
 
@@ -21,6 +21,8 @@ A method returns a `Result` object. The object tells you two things:
 - **Async ready**: almost every method has an `...Async` version.
 - **Safe optional values**: `Maybe<T>` replaces `null` checks.
 - **Small and simple**: easy to learn.
+- **Built-in analyzer**: a warning (`RES001`) when you forget to check a `Result`.
+- **Test friendly**: an optional FluentAssertions package for readable tests.
 
 ## Quick look
 
@@ -63,20 +65,29 @@ You did not write a `try/catch`. Resultron caught the exception for you and gave
 10. [Maybe](Maybe) - optional values.
 11. [Unit and Conversions](Unit-And-Conversions) - results with no value, and converting between result types.
 
+**Packages and tooling**
+
+12. [Packages](Packages) - the two NuGet packages and which one you need.
+13. [FluentAssertions Integration](FluentAssertions-Integration) - test Results with `.Should()`.
+14. [FluentAssertions API Reference](FluentAssertions-API-Reference) - every assertion.
+15. [Analyzers](Analyzers) - the `RES001` warning.
+
 **Reference and help**
 
-12. [API Reference](API-Reference) - every method in one place.
-13. [Full Example](Full-Example) - a small user management app.
-14. [Upgrading to 1.5](Upgrading-To-1.5) - what changed since 1.4.x.
-15. [FAQ](FAQ) - common questions.
+16. [API Reference](API-Reference) - every method in one place.
+17. [Full Example](Full-Example) - a small user management app.
+18. [Upgrading to 1.5](Upgrading-To-1.5) - what changed since 1.4.x, and what came after.
+19. [FAQ](FAQ) - common questions.
 
 ## Project info
 
 - **Language:** C#
 - **Target frameworks:** .NET 8 and .NET 10
 - **License:** MIT
-- **NuGet package:** [Resultron](https://www.nuget.org/packages/Resultron)
+- **NuGet packages:**
+  - [Resultron](https://www.nuget.org/packages/Resultron) (core, includes the analyzer)
+  - [Resultron.FluentAssertions](https://www.nuget.org/packages/Resultron.FluentAssertions) (testing)
 - **Repository:** [ferdikurnazdm/Resultron](https://github.com/ferdikurnazdm/Resultron)
 - **Changelog:** [CHANGELOG.md](https://github.com/ferdikurnazdm/Resultron/blob/main/CHANGELOG.md)
 
-> **Note:** The NuGet package description mentions "error aggregation" and "paged results". These features are **not** in the library. Version 1.5.1 uses a single `Error` per result.
+> **Note:** The NuGet package description mentions "error aggregation" and "paged results". These features are **not** in the library. Since 1.5.1 a result holds a single `Error`.

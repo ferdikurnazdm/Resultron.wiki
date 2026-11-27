@@ -62,6 +62,26 @@ No. Since 1.5.1, a result holds a **single** `Error`. The old multi-error APIs a
 
 No. These words appear in the NuGet description and on the project's web page, but the library does not contain them. This wiki only covers what exists in the code.
 
+### Which NuGet packages does Resultron have?
+
+Two: `Resultron` (the core library) and `Resultron.FluentAssertions` (optional, for tests). See [Packages](Packages).
+
+### How do I test Results with FluentAssertions?
+
+Install `Resultron.FluentAssertions` in your test project and add `using Resultron.FluentAssertions;`. Then write `result.Should().BeSuccessful();`. See [FluentAssertions Integration](FluentAssertions-Integration).
+
+### Do I need to install the analyzer?
+
+No. It is inside the `Resultron` package. See [Analyzers](Analyzers).
+
+### What does warning RES001 mean?
+
+You called a method that returns a `Result` and did not use the result. Check it, assign it to a variable, or discard it with `_ =`. See [Analyzers](Analyzers).
+
+### `BeFailureWithError` fails even though the code and description look the same. Why?
+
+`BeFailureWithError` compares the whole `Error` record, including its `Metadata`. Two separate `Error` objects may not be equal. Reuse the same `Error` object in your test, or use `HaveErrorCode(...)` / `HaveError(...)`.
+
 ### Where can I see more examples?
 
 Read [Full Example](Full-Example), or open the `sample/Resultron.Sample` folder in the repository. The `src/Snippets` project also has many small, working examples.

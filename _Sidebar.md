@@ -17,6 +17,12 @@
 - [Maybe](Maybe)
 - [Unit and Conversions](Unit-And-Conversions)
 
+**Packages and tooling**
+- [Packages](Packages)
+- [FluentAssertions Integration](FluentAssertions-Integration)
+- [FluentAssertions API](FluentAssertions-API-Reference)
+- [Analyzers](Analyzers)
+
 **Reference and help**
 - [API Reference](API-Reference)
 - [Full Example](Full-Example)

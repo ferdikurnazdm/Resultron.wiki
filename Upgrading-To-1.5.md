@@ -50,10 +50,22 @@ Result plain = userResult
     .ToNonGenericResult();
 ```
 
+## After 1.5.1
+
+These releases came after 1.5.1. They add no breaking changes to the core API.
+
+| Version | What is new |
+|---------|-------------|
+| **1.6.1** | The `Resultron.Analyzers` project was added and ships inside the `Resultron` package. See [Analyzers](Analyzers). |
+| **1.7.1** | Analyzer messages were edited. |
+| **1.7.2** | Documentation and package information were updated. |
+| **fa-v1.0.0** | First release of `Resultron.FluentAssertions`. See [FluentAssertions Integration](FluentAssertions-Integration). |
+| **fa-v1.0.1** | Package README, documentation and metadata improvements for `Resultron.FluentAssertions`. |
+
 ## Update your package
 
 ```bash
-dotnet add package Resultron --version 1.5.1
+dotnet add package Resultron --version 1.7.2
 ```
 
 Next: [FAQ](FAQ).
